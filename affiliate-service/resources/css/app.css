@@ -4,6 +4,106 @@
 @source '../../storage/framework/views/*.php';
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    /* TYPOGRAPHY */
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif,
+        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+        'Noto Color Emoji';
+
+    /* BRAND COLORS */
+    --color-ba-cherry-red: #8E1726;
+    --color-ba-columbia-blue: #C0D8E8;
+    --color-ba-butter-yellow: #FFEDAD;
+    --color-ba-dark-chocolate: #3D2722;
+    --color-ba-soft-white: #FFFCF6;
+
+    /* SURFACE */
+    --color-ba-white: #FFFFFF;
+    --color-ba-background: #FAF8F4;
+    --color-ba-border: #EAE3DA;
+
+    /* RADIUS */
+    --radius-ba-sm: 8px;
+    --radius-ba-md: 12px;
+    --radius-ba-lg: 18px;
+    --radius-ba-xl: 24px;
+
+    /* SHADOW */
+    --shadow-ba-card: 0 4px 18px rgba(61, 39, 34, 0.06);
+    --shadow-ba-hover: 0 10px 28px rgba(61, 39, 34, 0.10);
+}
+
+/* =====================================
+   BINTANG AGENCY DESIGN SYSTEM
+===================================== */
+
+:root {
+    --ba-cherry-red: #8E1726;
+    --ba-columbia-blue: #C0D8E8;
+    --ba-butter-yellow: #FFEDAD;
+    --ba-dark-chocolate: #3D2722;
+    --ba-soft-white: #FFFCF6;
+
+    --ba-white: #FFFFFF;
+    --ba-background: #FAF8F4;
+    --ba-border: #EAE3DA;
+
+    --ba-text: #3D2722;
+    --ba-muted: #887B76;
+
+    --ba-card-radius: 18px;
+    --ba-button-radius: 10px;
+
+    --ba-card-shadow: 0 4px 18px rgba(61, 39, 34, 0.06);
+    --ba-hover-shadow: 0 10px 28px rgba(61, 39, 34, 0.10);
+}
+
+/* =====================================
+   GLOBAL BASE
+===================================== */
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    font-family: var(--font-sans);
+    color: var(--ba-text);
+}
+
+button,
+input,
+select,
+textarea {
+    font-family: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+a {
+    transition: color 0.2s ease;
+}
+
+/* =====================================
+   SMOOTH INTERACTIONS
+===================================== */
+
+.ba-transition {
+    transition: all 0.2s ease;
+}
+
+.ba-card {
+    background: var(--ba-white);
+    border: 1px solid var(--ba-border);
+    border-radius: var(--ba-card-radius);
+    box-shadow: var(--ba-card-shadow);
+}
+
+.ba-card:hover {
+    box-shadow: var(--ba-hover-shadow);
 }

@@ -1,766 +1,302 @@
 # Enterprise Evolution
+### Integrasi Sistem dan Komputasi Awan
+**Studi Kasus: Bintang Agency / Kranjang Community**
 
-## Integrasi Sistem dan Komputasi Awan
+## 1. Deskripsi Proyek
 
-### Checkpoint 1 — Analisis Integrasi, API Contract, dan Running Service
+Enterprise Evolution merupakan proyek integrasi sistem yang dikembangkan untuk mendukung pengelolaan creator, brand, produk, campaign, affiliate link, pencatatan transaksi, dan monitoring performa pada Bintang Agency.
 
-Proyek **Enterprise Evolution** dikembangkan sebagai bagian dari mata kuliah **Integrasi Sistem dan Komputasi Awan** dengan studi kasus **Bintang Agency/Kranjang Community**.
+Sistem dikembangkan menggunakan arsitektur berbasis service dengan dua aplikasi utama, yaitu Affiliate Service dan Monitoring Service. Integrasi antarlayanan memanfaatkan REST API, autentikasi Keycloak berbasis JWT, serta komunikasi asynchronous menggunakan RabbitMQ.
 
-Proyek ini merancang integrasi beberapa komponen sistem yang sebelumnya bekerja secara terpisah. Fokus utama pada Checkpoint 1 adalah merancang arsitektur integrasi, membuat kontrak API secara design-first, mengimplementasikan REST API, serta membangun komunikasi asynchronous menggunakan RabbitMQ.
+## 2. Anggota Kelompok
 
----
-
-# 1. Anggota Kelompok
-
-| NIM     | Nama                        |
-| ------- | --------------------------- |
-| 3224007 | Selpiya                     |
+| NIM | Nama |
+|---|---|
+| 3224007 | Selpiya |
 | 3224008 | Nayara Zakhira Kurnia Putri |
-| 3224014 | Muhammad Mukhlis Rifdulloh  |
-| 3224019 | Risma Marisa                |
+| 3224014 | Muhammad Mukhlis Rifdulloh |
+| 3224019 | Risma Marisa |
 
----
+## 3. Arsitektur Sistem
 
-# 2. Studi Kasus
-
-Studi kasus yang digunakan adalah **Bintang Agency/Kranjang Community**.
-
-Berdasarkan analisis awal, terdapat beberapa komponen yang digunakan dalam proses pengelolaan creator, campaign, transaksi affiliate, dan monitoring performa.
-
-Komponen tersebut kemudian direpresentasikan menjadi beberapa service agar batas tanggung jawab setiap bagian lebih jelas dan integrasi antarsistem dapat dirancang secara terstruktur.
-
----
-
-# 3. Arsitektur Sistem
-
-Arsitektur yang dirancang terdiri dari empat service utama:
-
-1. **Creator Data Service**
-2. **Campaign Service**
-3. **Affiliate Service**
-4. **Monitoring Service**
-
-Diagram sederhana:
+Sistem terdiri dari dua service utama yang memiliki tanggung jawab berbeda.
 
 ```text
-+----------------------+
-| Creator Data Service |
-+----------+-----------+
-           |
-           | REST / HTTP
-           v
-+----------------------+
-|   Campaign Service   |
-+----------------------+
-
-
-+----------------------+
-|  Affiliate Service   |
-+----------+-----------+
-           |
-           | Event:
-           | TransaksiAffiliateTercatat
-           v
-+----------------------+
-|      RabbitMQ        |
-|                      |
-| Exchange:            |
-| affiliate.events     |
-+----------+-----------+
-           |
-           | Routing Key:
-           | affiliate.transaksi.tercatat
-           v
-+------------------------------+
-| monitoring.transaksi-affiliate|
-+---------------+--------------+
-                |
-                v
-+----------------------+
-| Monitoring Service   |
-+----------------------+
+              ADMIN / CREATOR
+                     |
+                     v
+                KEYCLOAK
+              (JWT / OIDC)
+                     |
+                     v
+             AFFILIATE SERVICE
+          (Laravel + Laravel Sail)
+                     |
+          +----------+-----------+
+          |          |           |
+          v          v           v
+       MySQL      RabbitMQ    Affiliate Link
+                              Tracking
+                     |
+                     v
+               MONITORING SERVICE
+               (Laravel + Sail)
+                     |
+                     v
+                   MySQL
 ```
 
----
+RabbitMQ menjadi penghubung komunikasi asynchronous antara Affiliate Service dan Monitoring Service.
 
-# 4. Batas Tanggung Jawab Service
+## 4. Affiliate Service
 
-## 4.1 Creator Data Service
+Affiliate Service merupakan layanan utama untuk pengelolaan aktivitas affiliate.
 
-Creator Data Service merepresentasikan sumber data creator dan insight yang pada kondisi awal berkaitan dengan penggunaan Kalodata.
+Fitur yang dikembangkan:
 
-Service ini bertanggung jawab menyediakan data creator yang diperlukan pada proses pengelolaan campaign.
+- Manajemen creator.
+- Manajemen brand dan produk.
+- Manajemen campaign.
+- Pengelolaan keikutsertaan creator dalam campaign.
+- Pembuatan dan pengelolaan affiliate link.
+- Redirect affiliate link menggunakan kode unik.
+- Pencatatan aktivitas klik affiliate link.
+- Pencatatan transaksi affiliate.
+- Autentikasi dan pembatasan akses berdasarkan role.
 
-Pada Checkpoint 1, Creator Data Service masih berada pada tingkat desain arsitektur dan belum diimplementasikan sebagai service Laravel yang berjalan.
+Admin memiliki akses pengelolaan sistem, sedangkan creator memiliki akses terhadap data yang berkaitan dengan akun dan aktivitasnya sendiri.
 
----
+**Teknologi:**
+- Laravel
+- Laravel Sail
+- MySQL
+- PHP
+- JavaScript
+- Vite
 
-## 4.2 Campaign Service
+## 5. Monitoring Service
 
-Campaign Service merepresentasikan proses pengelolaan campaign dan creator yang sebelumnya berkaitan dengan penggunaan Google Spreadsheet.
+Monitoring Service bertanggung jawab menerima, menyimpan, dan menyajikan data aktivitas affiliate yang dikirimkan melalui RabbitMQ.
 
-Campaign Service dirancang untuk menerima data creator melalui komunikasi synchronous menggunakan REST API.
+Fitur yang dikembangkan:
 
-Pada Checkpoint 1, service ini masih berada pada tingkat desain arsitektur.
+- Monitoring aktivitas klik affiliate link.
+- Sinkronisasi identitas creator.
+- Monitoring transaksi affiliate.
+- Penyimpanan data monitoring pada database tersendiri.
+- Ringkasan aktivitas creator.
+- Riwayat klik dan transaksi berdasarkan creator.
+- Pembatasan akses berdasarkan autentikasi dan role.
 
----
+Service ini menggunakan mekanisme consumer untuk menerima event dari RabbitMQ.
 
-## 4.3 Affiliate Service
+## 6. Integrasi Antarservice
 
-Affiliate Service merepresentasikan bagian sistem yang mencatat transaksi affiliate.
+Sistem menerapkan dua pola integrasi.
 
-Service ini telah diimplementasikan menggunakan **Laravel** dan **Laravel Sail**.
+### 6.1 Synchronous Integration
 
-Tanggung jawab utamanya adalah:
+Komunikasi synchronous menggunakan REST API untuk pertukaran data dan permintaan layanan secara langsung.
 
-* menerima data transaksi affiliate melalui REST API;
-* melakukan validasi request;
-* menyimpan transaksi ke database;
-* menghasilkan `transaction_id`;
-* menerbitkan event `TransaksiAffiliateTercatat`;
-* mengirimkan event ke RabbitMQ.
+### 6.2 Asynchronous Integration
 
----
+Komunikasi asynchronous menggunakan RabbitMQ dengan exchange:
 
-## 4.4 Monitoring Service
+`affiliate.events`
 
-Monitoring Service merepresentasikan sistem monitoring internal.
+Tipe exchange: `topic`
 
-Service ini telah diimplementasikan menggunakan **Laravel** dan **Laravel Sail**.
+Event yang digunakan:
 
-Tanggung jawab utamanya adalah:
+| Event | Routing Key | Queue |
+|---|---|---|
+| Transaksi Affiliate | affiliate.transaksi.tercatat | monitoring.transaksi-affiliate |
+| Affiliate Link Clicked | affiliate.link.diklik | monitoring.affiliate-link-clicks |
+| Creator Identity | affiliate.creator.identity.registered | monitoring.creator-identities |
 
-* menjalankan consumer RabbitMQ;
-* menerima event transaksi affiliate;
-* membaca payload event;
-* menyimpan transaksi ke database monitoring;
-* mencegah data duplikat berdasarkan `transaction_id`.
+Melalui mekanisme ini, Affiliate Service dapat menerbitkan event tanpa harus menunggu Monitoring Service menyelesaikan proses penyimpanan data.
 
----
+Monitoring Service kemudian menerima dan memproses event menggunakan consumer.
 
-# 5. Pola Integrasi
+## 7. Autentikasi dan Otorisasi
 
-Proyek menggunakan dua pola komunikasi.
+Sistem menggunakan Keycloak sebagai Identity Provider dengan standar OpenID Connect (OIDC).
 
-## 5.1 Synchronous Integration
+Autentikasi menggunakan JSON Web Token (JWT).
 
-Jalur synchronous dirancang antara:
+Implementasi meliputi:
 
-```text
-Creator Data Service
-        |
-        | REST / HTTP
-        v
-Campaign Service
-```
+- Verifikasi tanda tangan JWT menggunakan JWKS.
+- Validasi issuer dan audience.
+- Pemeriksaan masa berlaku token.
+- Pembatasan akses berdasarkan role.
+- Pemisahan hak akses Admin dan Creator.
 
-REST dipilih karena Campaign Service membutuhkan respons langsung ketika meminta atau menerima data creator.
+Role utama:
+- Admin
+- Creator
 
----
+Dengan mekanisme ini, setiap pengguna hanya dapat mengakses layanan sesuai dengan hak aksesnya.
 
-## 5.2 Asynchronous Integration
+## 8. Teknologi yang Digunakan
 
-Jalur asynchronous digunakan antara:
+| Teknologi | Fungsi |
+|---|---|
+| Laravel | Backend application |
+| Laravel Sail | Lingkungan pengembangan Docker |
+| Docker | Containerization |
+| MySQL | Database |
+| RabbitMQ | Message broker |
+| Keycloak | Identity Provider |
+| JWT | Autentikasi token |
+| REST API | Integrasi synchronous |
+| JavaScript | Interaksi antarmuka |
+| Vite | Frontend asset bundling |
+| OpenAPI | Dokumentasi API |
 
-```text
-Affiliate Service
-        |
-        | Publish Event
-        v
-RabbitMQ
-        |
-        | Consume Event
-        v
-Monitoring Service
-```
-
-Pendekatan asynchronous digunakan agar Affiliate Service tidak perlu melakukan pemanggilan langsung kepada Monitoring Service setiap kali transaksi tercatat.
-
-RabbitMQ berfungsi sebagai message broker yang memisahkan publisher dan consumer.
-
----
-
-# 6. Struktur Repository
+## 9. Struktur Repository
 
 ```text
 enterprise-evolution/
-|
+│
 ├── affiliate-service/
-|   ├── app/
-|   ├── bootstrap/
-|   ├── config/
-|   ├── database/
-|   ├── routes/
-|   ├── tests/
-|   └── ...
-|
+│   ├── app/
+│   ├── bootstrap/
+│   ├── config/
+│   ├── database/
+│   ├── resources/
+│   ├── routes/
+│   ├── tests/
+│   └── ...
+│
 ├── monitoring-service/
-|   ├── app/
-|   ├── database/
-|   ├── tests/
-|   └── ...
-|
+│   ├── app/
+│   ├── bootstrap/
+│   ├── config/
+│   ├── database/
+│   ├── resources/
+│   ├── routes/
+│   ├── tests/
+│   └── ...
+│
 ├── docs/
-|   ├── openapi.yaml
-|   └── event-contract.md
-|
-├── .spectral.yaml
-├── package.json
+│   ├── event-contract.md
+│   ├── openapi.yaml
+│   └── image.png
+│
+├── .github/
+├── .gitignore
 └── README.md
 ```
 
----
+## 10. Menjalankan Sistem
 
-# 7. API Contract
+Pastikan Docker Desktop sudah aktif.
 
-Kontrak REST API dibuat dengan pendekatan **design-first** menggunakan spesifikasi **OpenAPI 3.1.0**. File kontrak tersedia di:
-
-```text
-docs/openapi.yaml
-```
-
-Kontrak divalidasi menggunakan **Spectral** dengan konfigurasi ruleset pada file `.spectral.yaml`.
-
-Jalankan perintah berikut dari folder utama repository `enterprise-evolution`:
+### Affiliate Service
 
 ```bash
-npm ci
-./node_modules/.bin/spectral lint docs/openapi.yaml --ruleset .spectral.yaml
-```
+cd affiliate-service
 
-Perintah `npm ci` memasang dependency sesuai dengan `package-lock.json`, sedangkan perintah berikutnya memeriksa kontrak OpenAPI menggunakan Spectral.
-
-Target validasi: **0 error**.
-
----
-
-# 8. Endpoint Affiliate Service
-
-Base URL lokal:
-
-```text
-http://localhost
-```
-
-## 8.1 Membuat Transaksi Affiliate
-
-```http
-POST /api/v1/transaksi-affiliate
-```
-
-Contoh request:
-
-```json
-{
-  "creator_id": "CRT-004",
-  "campaign_id": "CMP-004",
-  "nominal_transaksi": 500000,
-  "nmv": 500000
-}
-```
-
-Contoh menggunakan curl:
-
-```bash
-curl -X POST http://localhost/api/v1/transaksi-affiliate \
-  -H "Content-Type: application/json" \
-  -H "Accept: application/json" \
-  -d '{
-    "creator_id": "CRT-004",
-    "campaign_id": "CMP-004",
-    "nominal_transaksi": 500000,
-    "nmv": 500000
-  }'
-```
-
-Response sukses menggunakan status:
-
-```text
-201 Created
-```
-
----
-
-## 8.2 Mengambil Transaksi Affiliate
-
-```http
-GET /api/v1/transaksi-affiliate/{transaction_id}
-```
-
-Contoh:
-
-```bash
-curl -H "Accept: application/json" \
-http://localhost/api/v1/transaksi-affiliate/TRX-XXXXXXXX
-```
-
-Jika transaksi ditemukan, API mengembalikan:
-
-```text
-200 OK
-```
-
-Jika transaksi tidak ditemukan, API mengembalikan:
-
-```text
-404 Not Found
-Content-Type: application/problem+json
-```
-
----
-
-# 9. Problem Details
-
-API menggunakan format **Problem Details** untuk response error.
-
-Contoh error validasi:
-
-```json
-{
-  "type": "https://example.com/problems/validation-error",
-  "title": "Validation Error",
-  "status": 422,
-  "detail": "Data transaksi yang dikirim tidak valid.",
-  "errors": {
-    "creator_id": [
-      "The creator id field is required."
-    ]
-  }
-}
-```
-
-Content-Type:
-
-```text
-application/problem+json
-```
-
-API juga menggunakan Problem Details untuk kondisi transaksi tidak ditemukan dengan HTTP status `404`.
-
----
-
-# 10. Event Contract
-
-Kontrak event tersedia pada:
-
-```text
-docs/event-contract.md
-```
-
-Event utama:
-
-```text
-TransaksiAffiliateTercatat
-```
-
-Konfigurasi RabbitMQ:
-
-| Komponen      | Nilai                            |
-| ------------- | -------------------------------- |
-| Publisher     | Affiliate Service                |
-| Consumer      | Monitoring Service               |
-| Broker        | RabbitMQ                         |
-| Exchange      | `affiliate.events`               |
-| Exchange Type | `topic`                          |
-| Routing Key   | `affiliate.transaksi.tercatat`   |
-| Queue         | `monitoring.transaksi-affiliate` |
-
----
-
-# 11. Payload Event
-
-Contoh pesan yang diterbitkan:
-
-```json
-{
-  "transaction_id": "TRX-SM93T2HT",
-  "creator_id": "CRT-004",
-  "campaign_id": "CMP-004",
-  "nominal_transaksi": 500000,
-  "nmv": 500000,
-  "occurred_at": "2026-10-23T09:28:35+00:00"
-}
-```
-
----
-
-# 12. Requirement
-
-Lingkungan pengembangan yang digunakan:
-
-* WSL/Linux
-* Docker Desktop
-* PHP
-* Composer
-* Node.js
-* npm
-* Laravel
-* Laravel Sail
-* MySQL
-* RabbitMQ
-* php-amqplib/php-amqplib
-* Spectral CLI
-
-Pastikan Docker Desktop aktif sebelum menjalankan Laravel Sail.
-
----
-
-# 13. Menjalankan Affiliate Service dari Nol
-
-Masuk ke folder service:
-
-```bash
-cd ~/enterprise-evolution/affiliate-service
-```
-
-Install dependency:
-
-```bash
 composer install
-```
 
-Buat file environment jika belum tersedia:
-
-```bash
 cp .env.example .env
-```
 
-Pastikan konfigurasi database menggunakan:
-
-```env
-DB_CONNECTION=mysql
-DB_HOST=mysql
-DB_PORT=3306
-DB_DATABASE=laravel
-DB_USERNAME=sail
-DB_PASSWORD=password
-```
-
-Konfigurasi RabbitMQ:
-
-```env
-RABBITMQ_HOST=rabbitmq
-RABBITMQ_PORT=5672
-RABBITMQ_USER=affiliate
-RABBITMQ_PASSWORD=pw123
-RABBITMQ_VHOST=/
-RABBITMQ_QUEUE=monitoring.transaksi-affiliate
-```
-
-Jalankan container:
-
-```bash
 ./vendor/bin/sail up -d
-```
 
-Generate application key jika diperlukan:
-
-```bash
 ./vendor/bin/sail artisan key:generate
-```
 
-Jalankan migration:
-
-```bash
 ./vendor/bin/sail artisan migrate
 ```
 
-Affiliate Service kemudian dapat diakses melalui:
+Konfigurasi database, RabbitMQ, dan Keycloak perlu disesuaikan dengan lingkungan pengembangan.
 
-```text
-http://localhost
-```
+Akses aplikasi:
 
----
+`http://localhost`
 
-# 14. Menjalankan Monitoring Service dari Nol
+### Monitoring Service
 
-Masuk ke folder:
+Buka terminal baru:
 
 ```bash
-cd ~/enterprise-evolution/monitoring-service
-```
+cd monitoring-service
 
-Install dependency:
-
-```bash
 composer install
-```
 
-Buat environment:
-
-```bash
 cp .env.example .env
-```
 
-Konfigurasi port:
-
-```env
-APP_PORT=8081
-FORWARD_DB_PORT=3307
-VITE_PORT=5174
-```
-
-Konfigurasi RabbitMQ:
-
-```env
-RABBITMQ_HOST=host.docker.internal
-RABBITMQ_PORT=5672
-RABBITMQ_USER=affiliate
-RABBITMQ_PASSWORD=pw123
-RABBITMQ_VHOST=/
-RABBITMQ_QUEUE=monitoring.transaksi-affiliate
-```
-
-Jalankan service:
-
-```bash
 ./vendor/bin/sail up -d
-```
 
-Generate key jika diperlukan:
-
-```bash
 ./vendor/bin/sail artisan key:generate
-```
 
-Jalankan migration:
-
-```bash
 ./vendor/bin/sail artisan migrate
 ```
 
----
+Akses aplikasi:
 
-# 15. Menjalankan RabbitMQ Consumer
+`http://localhost:8081`
 
-Setelah Affiliate Service dan Monitoring Service aktif, buka terminal untuk Monitoring Service:
+### Menjalankan RabbitMQ Consumer
 
-```bash
-cd ~/enterprise-evolution/monitoring-service
-```
+Jalankan masing-masing command pada terminal terpisah dari folder monitoring-service:
 
-Jalankan:
+Consumer transaksi:
 
 ```bash
 ./vendor/bin/sail artisan monitoring:konsumsi-transaksi-affiliate
 ```
 
-Consumer akan menunggu pesan dari queue:
-
-```text
-monitoring.transaksi-affiliate
-```
-
-Ketika Affiliate Service menerbitkan event, Monitoring Service akan menerima pesan dan menyimpannya ke database.
-
----
-
-# 16. RabbitMQ Management UI
-
-RabbitMQ Management dapat dibuka melalui:
-
-```text
-http://localhost:15672
-```
-
-Login development:
-
-```text
-Username: affiliate
-Password: pw123
-```
-
-Komponen yang dapat diperiksa:
-
-```text
-Exchange:
-affiliate.events
-
-Routing Key:
-affiliate.transaksi.tercatat
-
-Queue:
-monitoring.transaksi-affiliate
-```
-
----
-
-# 17. Menjalankan Feature Test Affiliate Service
-
-Masuk ke:
+Consumer klik affiliate:
 
 ```bash
-cd ~/enterprise-evolution/affiliate-service
+./vendor/bin/sail artisan monitoring:konsumsi-affiliate-link-clicks
 ```
 
-Jalankan seluruh test:
+Consumer identitas creator:
 
 ```bash
-./vendor/bin/sail artisan test
+./vendor/bin/sail artisan monitoring:konsumsi-creator-identity
 ```
 
-Feature test mencakup:
+Pastikan RabbitMQ dan Keycloak sudah aktif serta konfigurasi `.env` kedua service sudah sesuai.
 
-* POST transaksi valid;
-* GET transaksi;
-* response 404 menggunakan Problem Details;
-* response 422 untuk validation error.
+## 11. Pengujian Sistem
 
----
-
-# 18. Menjalankan Feature Test Monitoring Service
-
-Masuk ke:
-
-```bash
-cd ~/enterprise-evolution/monitoring-service
-```
-
-Jalankan:
-
-```bash
-./vendor/bin/sail artisan test
-```
-
-Test Monitoring Service mencakup:
-
-* penyimpanan transaksi yang berasal dari event;
-* idempotensi berdasarkan `transaction_id`;
-* event yang sama tidak menghasilkan baris transaksi duplikat.
-
----
-
-# 19. Idempotensi Consumer
-
-Monitoring Service menggunakan:
-
-```text
-transaction_id
-```
-
-sebagai identitas unik transaksi.
-
-Jika pesan yang sama diterima kembali, service menggunakan mekanisme:
-
-```php
-updateOrCreate()
-```
-
-sehingga data dengan `transaction_id` yang sama tidak menghasilkan baris baru.
-
----
-
-# 20. Alur Demo
-
-Urutan demo teknis dapat dilakukan sebagai berikut.
-
-### 1. Jalankan Affiliate Service
-
-```bash
-cd ~/enterprise-evolution/affiliate-service
-./vendor/bin/sail up -d
-```
-
-### 2. Jalankan Monitoring Service
-
-```bash
-cd ~/enterprise-evolution/monitoring-service
-./vendor/bin/sail up -d
-```
-
-### 3. Jalankan Consumer
-
-```bash
-./vendor/bin/sail artisan monitoring:konsumsi-transaksi-affiliate
-```
-
-### 4. Kirim POST ke Affiliate Service
-
-```bash
-curl -X POST http://localhost/api/v1/transaksi-affiliate \
-  -H "Content-Type: application/json" \
-  -H "Accept: application/json" \
-  -d '{
-    "creator_id": "CRT-DEMO",
-    "campaign_id": "CMP-DEMO",
-    "nominal_transaksi": 500000,
-    "nmv": 500000
-  }'
-```
-
-### 5. Perhatikan Terminal Consumer
-
-Monitoring Service akan menampilkan bahwa transaksi telah diterima dan disimpan.
-
-### 6. Periksa RabbitMQ
-
-Buka:
-
-```text
-http://localhost:15672
-```
-
-Periksa exchange, routing key, queue, dan consumer.
-
-### 7. Jalankan Test
+Pengujian dapat dilakukan menggunakan Laravel Feature Test.
 
 Affiliate Service:
 
 ```bash
+cd affiliate-service
+
 ./vendor/bin/sail artisan test
 ```
 
 Monitoring Service:
 
 ```bash
+cd monitoring-service
+
 ./vendor/bin/sail artisan test
 ```
 
----
+Pengujian mencakup validasi API, autentikasi, otorisasi, pencatatan transaksi, dan pemrosesan data monitoring.
 
-# 21. Pembagian Tugas
+## 12. Dokumentasi
 
-Pembagian tugas kelompok pada Checkpoint 1:
+Dokumentasi teknis proyek tersedia pada folder `docs/`:
 
-| Anggota                     | Tanggung Jawab                                                                       |
-| --------------------------- | ------------------------------------------------------------------------------------ |
-| Selpiya                     | Analisis kebutuhan integrasi, pengembangan Affiliate Service, dan pengujian REST API |
-| Nayara Zakhira Kurnia Putri | Penyusunan kontrak OpenAPI, dokumentasi API, dan validasi Spectral                   |
-| Muhammad Mukhlis Rifdulloh  | Implementasi RabbitMQ, publisher, exchange, queue, dan event contract                |
-| Risma Marisa                | Monitoring Service, consumer RabbitMQ, pengujian idempotensi, dan dokumentasi proyek |
+- `openapi.yaml` — kontrak REST API.
+- `event-contract.md` — kontrak komunikasi event.
+- `image.png` — dokumentasi visual proyek.
 
+## 13. Kesimpulan
 
----
+Enterprise Evolution mengintegrasikan pengelolaan creator, campaign, affiliate link, transaksi, dan monitoring ke dalam sistem yang saling terhubung.
 
-# 22. Status Implementasi Checkpoint 1
+Affiliate Service berfungsi sebagai layanan utama pengelolaan aktivitas affiliate, sedangkan Monitoring Service berfungsi mengolah dan menyajikan data aktivitas yang diterima melalui RabbitMQ.
 
-| Komponen                | Status      |
-| ----------------------- | ----------- |
-| Analisis arsitektur     | Selesai     |
-| Creator Data Service    | Design      |
-| Campaign Service        | Design      |
-| Affiliate Service       | Implemented |
-| Monitoring Service      | Implemented |
-| OpenAPI Contract        | Selesai     |
-| Spectral Validation     | 0 Error     |
-| REST API                | Berjalan    |
-| Problem Details         | Berjalan    |
-| RabbitMQ Publisher      | Berjalan    |
-| RabbitMQ Consumer       | Berjalan    |
-| Event Contract          | Selesai     |
-| Idempotensi Consumer    | Berjalan    |
-| Feature Test Affiliate  | PASS        |
-| Feature Test Monitoring | PASS        |
+Integrasi Keycloak mendukung autentikasi dan pemisahan hak akses pengguna, sementara REST API dan RabbitMQ mendukung komunikasi synchronous dan asynchronous.
 
----
-
-# 23. Kesimpulan
-
-Enterprise Evolution menerapkan dua pola integrasi, yaitu synchronous REST dan asynchronous messaging.
-
-REST digunakan pada rancangan komunikasi antara Creator Data Service dan Campaign Service, sedangkan RabbitMQ digunakan untuk komunikasi asynchronous antara Affiliate Service dan Monitoring Service.
-
-Pada Checkpoint 1, implementasi utama difokuskan pada Affiliate Service dan Monitoring Service. Affiliate Service telah dapat menerima transaksi melalui REST API dan menerbitkan event `TransaksiAffiliateTercatat`, sedangkan Monitoring Service telah dapat menerima event tersebut melalui RabbitMQ dan menyimpannya ke database secara idempotent.
-
-Dokumentasi API disediakan melalui `openapi.yaml`, sedangkan kontrak komunikasi asynchronous didokumentasikan melalui `event-contract.md`.
+Dengan arsitektur tersebut, sistem Bintang Agency memiliki fondasi integrasi yang terstruktur untuk mendukung pengelolaan dan pemantauan aktivitas affiliate secara terpusat.

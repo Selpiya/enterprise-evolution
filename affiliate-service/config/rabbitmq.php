@@ -16,4 +16,20 @@ return [
     ),
 
     'routing_key' => 'affiliate.transaksi.tercatat',
+
+    'click_queue' => env(
+        'RABBITMQ_CLICK_QUEUE',
+        'monitoring.affiliate-link-clicks'
+    ),
+
+    'click_routing_key' => 'affiliate.link.diklik',
+
+    'identity_queue' => env(
+        'RABBITMQ_IDENTITY_QUEUE',
+        'monitoring.creator-identities'
+    ),
+
+    'identity_routing_key' => 'affiliate.creator.identity.registered',
+
+
 ];

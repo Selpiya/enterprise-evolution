@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\CekRole;
+use App\Http\Middleware\VerifikasiJwt;
 use App\Models\TransaksiAffiliate;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -9,6 +11,15 @@ use Tests\TestCase;
 class TransaksiAffiliateApiTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Autentikasi dan otorisasi diuji terpisah di AutentikasiTest.
+        $this->withoutMiddleware(VerifikasiJwt::class);
+        $this->withoutMiddleware(CekRole::class);
+    }
 
     public function test_transaksi_affiliate_dapat_dicatat(): void
     {

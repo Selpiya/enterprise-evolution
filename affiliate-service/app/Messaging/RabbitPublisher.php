@@ -7,8 +7,12 @@ use PhpAmqpLib\Message\AMQPMessage;
 
 class RabbitPublisher
 {
-    public function publish(array $payload): void
-    {
+    public function publish(
+        array $payload,
+        ?string $queue = null,
+        ?string $routingKey = null,
+        ?string $eventType = null
+    ): void {
         $connection = new AMQPStreamConnection(
             config('rabbitmq.host'),
             config('rabbitmq.port'),
@@ -20,8 +24,12 @@ class RabbitPublisher
         $channel = $connection->channel();
 
         $exchange = config('rabbitmq.exchange');
-        $queue = config('rabbitmq.queue');
-        $routingKey = config('rabbitmq.routing_key');
+
+        $queue = $queue ?? config('rabbitmq.queue');
+
+        $routingKey = $routingKey ?? config('rabbitmq.routing_key');
+
+        $eventType = $eventType ?? 'TransaksiAffiliateTercatat';
 
         $channel->exchange_declare(
             $exchange,
@@ -50,7 +58,7 @@ class RabbitPublisher
             [
                 'content_type' => 'application/json',
                 'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
-                'type' => 'TransaksiAffiliateTercatat',
+                'type' => $eventType,
             ]
         );
 
