@@ -672,7 +672,7 @@
                 <a href="/creators" class="link-nav-link">Creator</a>
                 <a href="/affiliate-links" class="link-nav-link is-active" aria-current="page">Affiliate Link</a>
                 <a href="/payouts" class="link-nav-link">Pencairan</a>
-                <a href="/brands" class="creator-nav-link">Brand &amp; Produk</a>
+                <a href="/brands" class="link-nav-link">Brand &amp; Produk</a>
             </nav>
 
             <button

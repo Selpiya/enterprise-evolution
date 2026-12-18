@@ -1169,7 +1169,31 @@
 
 </main>
 
-<div id="campaign-creators-status" class="camp-modal-status" role="status" aria-live="polite"></div>
+<div
+    id="campaign-creators-modal"
+    class="camp-modal-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="campaign-creators-title"
+    hidden
+>
+    <div class="camp-modal-card">
+        <div class="camp-modal-head">
+            <div>
+                <h2 id="campaign-creators-title">Kelola Creator Campaign</h2>
+                <p id="campaign-creators-subtitle" class="camp-modal-sub">-</p>
+            </div>
+            <button
+                type="button"
+                id="campaign-creators-close"
+                class="camp-modal-close"
+                aria-label="Tutup modal kelola creator"
+            >
+                &times;
+            </button>
+        </div>
+
+        <div id="campaign-creators-status" class="camp-modal-status" role="status" aria-live="polite"></div>
 
     <form id="campaign-creator-assign-form" class="camp-assign-box">
         <label for="campaign-creator-select" class="camp-assign-label">
@@ -1212,6 +1236,7 @@
         <button type="button" id="campaign-creators-done" class="button secondary">
             Tutup
         </button>
+    </div>
     </div>
 </div>
 
