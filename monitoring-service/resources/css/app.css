@@ -4,6 +4,86 @@
 @source '../../storage/framework/views/*.php';
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+}
+
+:root {
+    --ba-background: #FCF9F0;
+    --ba-white: #FFFFFF;
+    --ba-chocolate: #2D120D;
+    --ba-burgundy: #6B0B0C;
+    --ba-burgundy-hover: #861415;
+    --ba-cream: #FFF8CA;
+    --ba-cream-soft: #FFFCE2;
+    --ba-light-blue: #CDE3E8;
+    --ba-light-blue-soft: #EAF4F6;
+    --ba-light-blue-ink: #1F4E59;
+    --ba-border: #E6DCC8;
+    --ba-muted: #6F5A54;
+}
+
+@layer components {
+    .ba-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.38rem;
+        padding: 0.28rem 0.68rem;
+        border-radius: 999px;
+        border: 1px solid transparent;
+        font-size: 0.74rem;
+        font-weight: 700;
+        line-height: 1.2;
+        white-space: nowrap;
+    }
+
+    .ba-badge-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 999px;
+        background: currentColor;
+        opacity: 0.8;
+        flex-shrink: 0;
+    }
+
+    .ba-badge-active {
+        background: #DDF2E5;
+        color: #1B5A38;
+        border-color: #B3DFC4;
+    }
+
+    .ba-badge-draft {
+        background: var(--ba-cream-soft);
+        color: var(--ba-chocolate);
+        border-color: #EFE4B3;
+    }
+
+    .ba-badge-info {
+        background: var(--ba-light-blue-soft);
+        color: var(--ba-light-blue-ink);
+        border-color: #C8DFE4;
+    }
+
+    .ba-badge-choco {
+        background: var(--ba-chocolate);
+        color: var(--ba-cream);
+        border-color: var(--ba-chocolate);
+    }
+
+    .ba-badge-cream {
+        background: #F6F1E6;
+        color: #46322D;
+        border-color: #E6DCC8;
+    }
+
+    .ba-badge-inactive {
+        background: #F8E2E2;
+        color: var(--ba-burgundy);
+        border-color: #E4B7B7;
+    }
+
+    .ba-mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.8em;
+    }
 }

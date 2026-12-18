@@ -33,3 +33,11 @@ Route::get(
 )
     ->where('code', '[A-Za-z0-9]+')
     ->name('affiliate.redirect');
+
+Route::get('/payouts', function () {
+    return view('payouts.index');
+})->name('payouts.index');
+
+Route::get('/brands', function () {
+    return view('brands.index');
+})->name('brands.index');

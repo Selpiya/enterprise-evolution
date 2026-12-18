@@ -2,10 +2,11 @@ openapi: 3.1.0
 
 info:
   title: Affiliate Service API
-  version: 1.0.0
+  version: 1.1.0
   description: >
-    API untuk mencatat dan mengambil data transaksi affiliate pada
-    studi kasus Bintang Agency/Kranjang Community.
+    API layanan affiliate pada studi kasus Bintang Agency/Kranjang Community.
+    Seluruh endpoint dilindungi JWT dari Keycloak (Bearer Auth) dengan pembagian
+    role `admin` dan `creator`.
   contact:
     name: Enterprise Evolution
 
@@ -15,7 +16,20 @@ servers:
 
 tags:
   - name: Transaksi Affiliate
-    description: Operasi untuk mengelola transaksi affiliate
+    description: Pencatatan dan pembacaan transaksi affiliate oleh Admin
+  - name: Brand
+    description: Pengelolaan katalog brand mitra (1 brand banyak produk)
+  - name: Produk
+    description: Pengelolaan katalog produk per brand
+  - name: Creator Campaign
+    description: Penugasan dan pengelolaan status creator dalam campaign
+  - name: Payout
+    description: Pencatatan pencairan dana creator oleh Admin dengan batas nominal Rp 10.000 - Rp 10.000.000
+  - name: Creator Self-Service
+    description: Endpoint read-only bagi Creator yang sedang login untuk melihat datanya sendiri
+
+security:
+  - bearerAuth: []
 
 paths:
   /api/v1/transaksi-affiliate:
@@ -24,17 +38,15 @@ paths:
         - Transaksi Affiliate
       summary: Mencatat transaksi affiliate
       description: >
-        Mencatat transaksi affiliate baru yang berasal dari aktivitas
+        Role: `admin`. Mencatat transaksi affiliate baru yang berasal dari aktivitas
         creator pada suatu campaign.
       operationId: createTransaksiAffiliate
-
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/BuatTransaksiAffiliate'
-
       responses:
         '201':
           description: Transaksi affiliate berhasil dicatat
@@ -47,13 +59,12 @@ paths:
                 properties:
                   data:
                     $ref: '#/components/schemas/TransaksiAffiliate'
-
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '422':
-          description: Data transaksi tidak valid
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ValidationProblemDetails'
+          $ref: '#/components/responses/ValidationError'
 
   /api/v1/transaksi-affiliate/{transaction_id}:
     get:
@@ -61,10 +72,9 @@ paths:
         - Transaksi Affiliate
       summary: Mengambil detail transaksi affiliate
       description: >
-        Mengambil detail satu transaksi affiliate berdasarkan
-        transaction_id.
+        Role: `admin`. Mengambil detail satu transaksi affiliate berdasarkan
+        `transaction_id`.
       operationId: getTransaksiAffiliate
-
       parameters:
         - name: transaction_id
           in: path
@@ -73,7 +83,6 @@ paths:
           schema:
             type: string
           example: TRX-0001
-
       responses:
         '200':
           description: Detail transaksi affiliate ditemukan
@@ -86,16 +95,747 @@ paths:
                 properties:
                   data:
                     $ref: '#/components/schemas/TransaksiAffiliate'
-
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
-          description: Transaksi affiliate tidak ditemukan
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/brands:
+    get:
+      tags:
+        - Brand
+      summary: Menampilkan daftar brand
+      description: "Role: `admin`. Mengambil daftar seluruh brand mitra dengan pagination."
+      operationId: listBrands
+      parameters:
+        - $ref: '#/components/parameters/PerPageParam'
+        - $ref: '#/components/parameters/PageParam'
+      responses:
+        '200':
+          description: Daftar brand berhasil diambil
           content:
-            application/problem+json:
+            application/json:
               schema:
-                $ref: '#/components/schemas/ProblemDetails'
+                type: object
+                required:
+                  - data
+                  - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Brand'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+        - Brand
+      summary: Membuat brand baru
+      description: "Role: `admin`. Menambahkan brand mitra baru ke katalog."
+      operationId: createBrand
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SimpanBrand'
+      responses:
+        '201':
+          description: Brand berhasil dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Brand'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/brands/{brand}:
+    parameters:
+      - name: brand
+        in: path
+        required: true
+        description: ID numeric brand
+        schema:
+          type: integer
+        example: 1
+    get:
+      tags:
+        - Brand
+      summary: Menampilkan detail brand
+      description: "Role: `admin`. Mengambil detail satu brand berdasarkan ID."
+      operationId: getBrand
+      responses:
+        '200':
+          description: Detail brand ditemukan
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Brand'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+        - Brand
+      summary: Memperbarui data brand
+      description: "Role: `admin`. Memperbarui nama, deskripsi, atau status aktif brand."
+      operationId: updateBrand
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PerbaruiBrand'
+      responses:
+        '200':
+          description: Brand berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Brand'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/products:
+    get:
+      tags:
+        - Produk
+      summary: Menampilkan daftar produk
+      description: >
+        Role: `admin`. Mengambil daftar produk beserta relasi brand. Mendukung filter
+        query `brand_id` dan `is_active`.
+      operationId: listProducts
+      parameters:
+        - name: brand_id
+          in: query
+          required: false
+          description: Filter berdasarkan ID brand
+          schema:
+            type: integer
+        - name: is_active
+          in: query
+          required: false
+          description: Filter status aktif produk
+          schema:
+            type: boolean
+        - $ref: '#/components/parameters/PerPageParam'
+        - $ref: '#/components/parameters/PageParam'
+      responses:
+        '200':
+          description: Daftar produk berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                  - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Product'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    post:
+      tags:
+        - Produk
+      summary: Membuat produk baru
+      description: "Role: `admin`. Menambahkan produk baru ke brand yang berstatus aktif."
+      operationId: createProduct
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SimpanProduct'
+      responses:
+        '201':
+          description: Produk berhasil dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Product'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/products/{product}:
+    parameters:
+      - name: product
+        in: path
+        required: true
+        description: ID numeric produk
+        schema:
+          type: integer
+        example: 1
+    get:
+      tags:
+        - Produk
+      summary: Menampilkan detail produk
+      description: "Role: `admin`. Mengambil detail satu produk beserta brand pemiliknya."
+      operationId: getProduct
+      responses:
+        '200':
+          description: Detail produk ditemukan
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Product'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+        - Produk
+      summary: Memperbarui produk
+      description: >
+        Role: `admin`. Memperbarui informasi produk. Bila `brand_id` diubah, brand tujuan
+        harus berstatus aktif.
+      operationId: updateProduct
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PerbaruiProduct'
+      responses:
+        '200':
+          description: Produk berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Product'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/campaigns/{campaign}/creators:
+    parameters:
+      - name: campaign
+        in: path
+        required: true
+        description: Campaign ID unik
+        schema:
+          type: string
+        example: CMP-001
+    get:
+      tags:
+        - Creator Campaign
+      summary: Menampilkan creator dalam campaign
+      description: "Role: `admin`. Mengambil daftar partisipasi creator pada satu campaign."
+      operationId: listCampaignCreators
+      parameters:
+        - $ref: '#/components/parameters/PerPageParam'
+        - $ref: '#/components/parameters/PageParam'
+      responses:
+        '200':
+          description: Daftar creator campaign berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                  - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CreatorCampaign'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags:
+        - Creator Campaign
+      summary: Menetapkan creator ke campaign
+      description: >
+        Role: `admin`. Menugaskan creator berstatus aktif ke suatu campaign. Creator tidak
+        dapat didaftarkan dua kali pada campaign yang sama.
+      operationId: assignCreatorToCampaign
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SimpanCreatorCampaign'
+      responses:
+        '201':
+          description: Creator berhasil ditetapkan ke campaign
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CreatorCampaign'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/campaigns/{campaign}/creators/{creator}:
+    parameters:
+      - name: campaign
+        in: path
+        required: true
+        description: Campaign ID unik
+        schema:
+          type: string
+        example: CMP-001
+      - name: creator
+        in: path
+        required: true
+        description: Creator ID unik
+        schema:
+          type: string
+        example: CRT-001
+    patch:
+      tags:
+        - Creator Campaign
+      summary: Mengubah status keikutsertaan creator
+      description: "Role: `admin`. Mengubah status partisipasi creator menjadi `active` atau `inactive`."
+      operationId: updateCampaignCreatorStatus
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PerbaruiCreatorCampaign'
+      responses:
+        '200':
+          description: Status keikutsertaan creator berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CreatorCampaign'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/payouts:
+    get:
+      tags:
+        - Payout
+      summary: Menampilkan daftar pencairan dana
+      description: >
+        Role: `admin`. Mengambil daftar pencairan dana creator beserta metadata batas
+        minimum (Rp 10.000) dan maksimum (Rp 10.000.000) per transaksi.
+      operationId: listPayouts
+      parameters:
+        - name: creator_id
+          in: query
+          required: false
+          description: Filter berdasarkan Creator ID
+          schema:
+            type: string
+        - name: status
+          in: query
+          required: false
+          description: Filter status pencairan
+          schema:
+            type: string
+            enum:
+              - pending
+              - paid
+              - rejected
+        - $ref: '#/components/parameters/PerPageParam'
+        - $ref: '#/components/parameters/PageParam'
+      responses:
+        '200':
+          description: Daftar pencairan dana berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                  - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Payout'
+                  meta:
+                    $ref: '#/components/schemas/PayoutPaginationMeta'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+        - Payout
+      summary: Mencatat pencairan dana baru
+      description: >
+        Role: `admin`. Mencatat pencairan dana affiliate untuk creator terdaftar.
+        Nominal wajib bilangan bulat antara **Rp 10.000** (`minimum: 10000`) hingga
+        **Rp 10.000.000** (`maximum: 10000000`) per transaksi. Jika status bernilai
+        `paid`, kolom `paid_at` diisi otomatis oleh sistem.
+      operationId: createPayout
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SimpanPayout'
+      responses:
+        '201':
+          description: Pencairan dana berhasil dicatat
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - data
+                properties:
+                  message:
+                    type: string
+                    example: Pencairan dana berhasil dicatat.
+                  data:
+                    $ref: '#/components/schemas/Payout'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/payouts/{payout_id}:
+    parameters:
+      - name: payout_id
+        in: path
+        required: true
+        description: Kode unik pencairan dana (misal PAY-20261218-AB12)
+        schema:
+          type: string
+        example: PAY-20261218-AB12
+    get:
+      tags:
+        - Payout
+      summary: Menampilkan detail pencairan dana
+      description: "Role: `admin`. Mengambil detail satu pencairan berdasarkan `payout_id`."
+      operationId: getPayout
+      responses:
+        '200':
+          description: Detail pencairan dana ditemukan
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Payout'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+        - Payout
+      summary: Memperbarui pencairan dana
+      description: >
+        Role: `admin`. Memperbarui nominal (tetap tunduk pada batas Rp 10.000 - Rp 10.000.000),
+        metode pembayaran, status, atau catatan pencairan. `paid_at` diperbarui otomatis
+        saat status berubah ke/dari `paid`.
+      operationId: updatePayout
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PerbaruiPayout'
+      responses:
+        '200':
+          description: Data pencairan dana berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - data
+                properties:
+                  message:
+                    type: string
+                    example: Data pencairan dana berhasil diperbarui.
+                  data:
+                    $ref: '#/components/schemas/Payout'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/creator/me/campaigns:
+    get:
+      tags:
+        - Creator Self-Service
+      summary: Menampilkan campaign milik Creator yang login
+      description: "Role: `creator`. Mengambil daftar campaign yang diikuti creator berdasarkan mapping JWT `sub`."
+      operationId: getMyCampaigns
+      parameters:
+        - $ref: '#/components/parameters/PerPageParam'
+        - $ref: '#/components/parameters/PageParam'
+      responses:
+        '200':
+          description: Daftar campaign creator berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                  - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CreatorCampaignItem'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/creator/me/affiliate-links:
+    get:
+      tags:
+        - Creator Self-Service
+      summary: Menampilkan affiliate link milik Creator yang login
+      description: "Role: `creator`. Mengambil daftar link affiliate milik creator berdasarkan mapping JWT `sub`."
+      operationId: getMyAffiliateLinks
+      parameters:
+        - $ref: '#/components/parameters/PerPageParam'
+        - $ref: '#/components/parameters/PageParam'
+      responses:
+        '200':
+          description: Daftar affiliate link creator berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                  - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CreatorAffiliateLinkItem'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/creator/me/payouts:
+    get:
+      tags:
+        - Creator Self-Service
+      summary: Menampilkan riwayat pencairan dana milik Creator (read-only)
+      description: >
+        Role: `creator`. Mengambil riwayat pencairan dana beserta ringkasan `total_paid`,
+        `pending_count`, dan batas nominal pencairan (Rp 10.000 - Rp 10.000.000).
+      operationId: getMyPayouts
+      parameters:
+        - $ref: '#/components/parameters/PerPageParam'
+        - $ref: '#/components/parameters/PageParam'
+      responses:
+        '200':
+          description: Riwayat pencairan creator berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                  - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CreatorPayoutItem'
+                  meta:
+                    $ref: '#/components/schemas/CreatorPayoutPaginationMeta'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    PerPageParam:
+      name: per_page
+      in: query
+      required: false
+      description: Jumlah item per halaman (1-100)
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 15
+    PageParam:
+      name: page
+      in: query
+      required: false
+      description: Nomor halaman pagination
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+
+  responses:
+    Unauthorized:
+      description: Token tidak ditemukan atau identitas tidak valid
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Forbidden:
+      description: Role tidak memiliki izin atau identitas creator belum terpetakan
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    NotFound:
+      description: Resource tidak ditemukan
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    ValidationError:
+      description: Data permintaan tidak valid
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ValidationProblemDetails'
+
   schemas:
+    PaginationMeta:
+      type: object
+      required:
+        - current_page
+        - last_page
+        - per_page
+        - total
+      properties:
+        current_page:
+          type: integer
+          example: 1
+        last_page:
+          type: integer
+          example: 1
+        per_page:
+          type: integer
+          example: 15
+        total:
+          type: integer
+          example: 12
+
     BuatTransaksiAffiliate:
       type: object
       required:
@@ -153,6 +893,564 @@ components:
           format: date-time
           example: '2026-10-22T14:00:00+07:00'
 
+    Brand:
+      type: object
+      required:
+        - id
+        - name
+        - is_active
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: KIME Skincare
+        description:
+          type:
+            - string
+            - 'null'
+          example: Brand skincare mitra Bintang Agency
+        is_active:
+          type: boolean
+          example: true
+        created_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          example: '2026-11-29T13:26:32.000000Z'
+        updated_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          example: '2026-11-29T13:26:32.000000Z'
+
+    SimpanBrand:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          maxLength: 150
+          example: KIME Skincare
+        description:
+          type:
+            - string
+            - 'null'
+          example: Brand perawatan kulit
+        is_active:
+          type: boolean
+          example: true
+
+    PerbaruiBrand:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 150
+          example: KIME Skincare Official
+        description:
+          type:
+            - string
+            - 'null'
+          example: Brand skincare mitra
+        is_active:
+          type: boolean
+          example: true
+
+    ProductBrandSummary:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: KIME Skincare
+
+    Product:
+      type: object
+      required:
+        - id
+        - brand_id
+        - name
+        - price
+        - is_active
+      properties:
+        id:
+          type: integer
+          example: 1
+        brand_id:
+          type: integer
+          example: 1
+        brand:
+          $ref: '#/components/schemas/ProductBrandSummary'
+        name:
+          type: string
+          example: Brightening Facial Wash
+        sku:
+          type:
+            - string
+            - 'null'
+          example: KM-FW-01
+        description:
+          type:
+            - string
+            - 'null'
+          example: Sabun wajah pencerah 100ml
+        price:
+          type: integer
+          minimum: 0
+          example: 75000
+        is_active:
+          type: boolean
+          example: true
+        created_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          example: '2026-11-29T13:26:41.000000Z'
+        updated_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          example: '2026-11-29T13:26:41.000000Z'
+
+    SimpanProduct:
+      type: object
+      required:
+        - brand_id
+        - name
+        - price
+      properties:
+        brand_id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          maxLength: 200
+          example: Brightening Facial Wash
+        sku:
+          type:
+            - string
+            - 'null'
+          maxLength: 100
+          example: KM-FW-01
+        description:
+          type:
+            - string
+            - 'null'
+          example: Sabun wajah pencerah 100ml
+        price:
+          type: integer
+          minimum: 0
+          example: 75000
+        is_active:
+          type: boolean
+          example: true
+
+    PerbaruiProduct:
+      type: object
+      properties:
+        brand_id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          maxLength: 200
+          example: Brightening Facial Wash New
+        sku:
+          type:
+            - string
+            - 'null'
+          maxLength: 100
+          example: KM-FW-01
+        description:
+          type:
+            - string
+            - 'null'
+          example: Sabun wajah pencerah formula baru
+        price:
+          type: integer
+          minimum: 0
+          example: 80000
+        is_active:
+          type: boolean
+          example: true
+
+    CreatorCampaign:
+      type: object
+      required:
+        - id
+        - creator_id
+        - campaign_id
+        - status
+      properties:
+        id:
+          type: integer
+          example: 1
+        creator_id:
+          type: string
+          example: CRT-001
+        creator:
+          type: object
+          properties:
+            name:
+              type: string
+              example: Rani Affiliate
+            email:
+              type:
+                - string
+                - 'null'
+              example: rani@example.com
+        campaign_id:
+          type: string
+          example: CMP-001
+        status:
+          type: string
+          enum:
+            - active
+            - inactive
+          example: active
+        joined_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          example: '2026-11-30T10:00:00.000000Z'
+        created_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          example: '2026-11-30T10:00:00.000000Z'
+        updated_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          example: '2026-11-30T10:00:00.000000Z'
+
+    SimpanCreatorCampaign:
+      type: object
+      required:
+        - creator_id
+      properties:
+        creator_id:
+          type: string
+          example: CRT-001
+
+    PerbaruiCreatorCampaign:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - active
+            - inactive
+          example: inactive
+
+    Payout:
+      type: object
+      required:
+        - payout_id
+        - creator_id
+        - amount
+        - payment_method
+        - status
+      properties:
+        id:
+          type: integer
+          example: 1
+        payout_id:
+          type: string
+          example: PAY-20261218-AB12
+        creator_id:
+          type: string
+          example: CRT-001
+        creator:
+          type: object
+          properties:
+            id:
+              type: integer
+              example: 1
+            creator_id:
+              type: string
+              example: CRT-001
+            name:
+              type: string
+              example: Rani Affiliate
+        amount:
+          type: integer
+          minimum: 10000
+          maximum: 10000000
+          example: 250000
+        payment_method:
+          type: string
+          maxLength: 100
+          example: SeaBank
+        status:
+          type: string
+          enum:
+            - pending
+            - paid
+            - rejected
+          example: paid
+        notes:
+          type:
+            - string
+            - 'null'
+          maxLength: 500
+          example: Transfer batch Desember
+        paid_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          example: '2026-12-18T10:15:00.000000Z'
+        created_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          example: '2026-12-18T10:00:00.000000Z'
+        updated_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          example: '2026-12-18T10:15:00.000000Z'
+
+    SimpanPayout:
+      type: object
+      required:
+        - creator_id
+        - amount
+        - payment_method
+      properties:
+        creator_id:
+          type: string
+          maxLength: 100
+          example: CRT-001
+        amount:
+          type: integer
+          minimum: 10000
+          maximum: 10000000
+          description: Batas nominal pencairan per transaksi (Rp 10.000 - Rp 10.000.000)
+          example: 250000
+        payment_method:
+          type: string
+          maxLength: 100
+          example: SeaBank
+        status:
+          type: string
+          enum:
+            - pending
+            - paid
+            - rejected
+          default: pending
+          example: pending
+        notes:
+          type:
+            - string
+            - 'null'
+          maxLength: 500
+          example: Ref transfer 20261218
+
+    PerbaruiPayout:
+      type: object
+      properties:
+        amount:
+          type: integer
+          minimum: 10000
+          maximum: 10000000
+          description: Batas nominal pencairan per transaksi (Rp 10.000 - Rp 10.000.000)
+          example: 300000
+        payment_method:
+          type: string
+          maxLength: 100
+          example: Transfer Bank
+        status:
+          type: string
+          enum:
+            - pending
+            - paid
+            - rejected
+          example: paid
+        notes:
+          type:
+            - string
+            - 'null'
+          maxLength: 500
+          example: Koreksi nominal dan tandai lunas
+
+    PayoutPaginationMeta:
+      allOf:
+        - $ref: '#/components/schemas/PaginationMeta'
+        - type: object
+          required:
+            - min_amount
+            - max_amount
+          properties:
+            min_amount:
+              type: integer
+              example: 10000
+            max_amount:
+              type: integer
+              example: 10000000
+
+    CreatorPayoutPaginationMeta:
+      allOf:
+        - $ref: '#/components/schemas/PayoutPaginationMeta'
+        - type: object
+          required:
+            - total_paid
+            - pending_count
+          properties:
+            total_paid:
+              type: integer
+              example: 500000
+            pending_count:
+              type: integer
+              example: 1
+
+    CreatorCampaignItem:
+      type: object
+      required:
+        - campaign_id
+        - participation_status
+      properties:
+        campaign_id:
+          type: string
+          example: CMP-001
+        campaign_name:
+          type:
+            - string
+            - 'null'
+          example: KIME GMV Race
+        description:
+          type:
+            - string
+            - 'null'
+          example: Kampanye promosi produk skincare
+        start_date:
+          type:
+            - string
+            - 'null'
+          format: date
+          example: '2026-12-01'
+        end_date:
+          type:
+            - string
+            - 'null'
+          format: date
+          example: '2026-12-31'
+        campaign_status:
+          type:
+            - string
+            - 'null'
+          example: active
+        participation_status:
+          type: string
+          example: active
+        joined_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          example: '2026-12-01T09:00:00+07:00'
+
+    CreatorAffiliateLinkItem:
+      type: object
+      required:
+        - link_id
+        - campaign_id
+        - affiliate_code
+        - affiliate_url
+        - status
+      properties:
+        link_id:
+          type: string
+          example: LNK-001
+        campaign_id:
+          type: string
+          example: CMP-001
+        campaign_name:
+          type:
+            - string
+            - 'null'
+          example: KIME GMV Race
+        affiliate_code:
+          type: string
+          example: KIME123
+        affiliate_url:
+          type: string
+          format: uri
+          example: http://localhost/r/KIME123
+        status:
+          type: string
+          example: active
+        created_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          example: '2026-12-01T10:00:00+07:00'
+
+    CreatorPayoutItem:
+      type: object
+      required:
+        - payout_id
+        - amount
+        - payment_method
+        - status
+      properties:
+        payout_id:
+          type: string
+          example: PAY-20261218-AB12
+        amount:
+          type: integer
+          minimum: 10000
+          maximum: 10000000
+          example: 250000
+        payment_method:
+          type: string
+          example: SeaBank
+        status:
+          type: string
+          enum:
+            - pending
+            - paid
+            - rejected
+          example: paid
+        notes:
+          type:
+            - string
+            - 'null'
+          example: Transfer batch Desember
+        paid_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          example: '2026-12-18T10:15:00+07:00'
+        created_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          example: '2026-12-18T10:00:00+07:00'
+
     ProblemDetails:
       type: object
       required:
@@ -173,7 +1471,7 @@ components:
           example: 404
         detail:
           type: string
-          example: Transaksi affiliate tidak ditemukan.
+          example: Data tidak ditemukan.
 
     ValidationProblemDetails:
       allOf:
@@ -187,5 +1485,5 @@ components:
                 items:
                   type: string
               example:
-                creator_id:
-                  - The creator id field is required.
+                amount:
+                  - Nominal pencairan maksimal Rp 10.000.000 per transaksi.

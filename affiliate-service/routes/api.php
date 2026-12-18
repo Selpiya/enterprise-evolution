@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\PayoutController;
 use App\Http\Controllers\Api\V1\AffiliateLinkController;
 use App\Http\Controllers\Api\V1\CreatorCampaignController;
 use App\Http\Controllers\Api\V1\CreatorController;
@@ -82,6 +83,12 @@ Route::prefix('v1')->group(function () {
             '/affiliate-links/{affiliateLink}',
             [AffiliateLinkController::class, 'show']
         );
+
+        // PAYOUT / PENCAIRAN DANA
+        Route::apiResource('payouts', PayoutController::class)
+         ->only(['index', 'store', 'show', 'update']
+         );
+
     });
 
     // =====================================
@@ -103,6 +110,12 @@ Route::prefix('v1')->group(function () {
             Route::get(
                 '/affiliate-links',
                 [AffiliateLinkController::class, 'mine']
+            );
+
+            // Melihat riwayat pencairan dana milik Creator (read-only).
+            Route::get(
+                '/payouts',
+                [PayoutController::class, 'mine']
             );
 
         });
